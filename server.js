@@ -755,7 +755,7 @@ app.post('/api/projects/pull-all', async (req, res) => {
             .filter(dirent => dirent.isDirectory())
             .map(dirent => dirent.name);
 
-        const results = [];
+        const targetFolders = [];
         const processedFolders = new Set();
 
         for (const f of folders) {
@@ -767,15 +767,26 @@ app.post('/api/projects/pull-all', async (req, res) => {
             
             if (fs.existsSync(gitPath)) {
                 processedFolders.add(f);
-                try {
-                    const git = simpleGit(projectPath);
-                    const pullResult = await git.pull(['--autostash']).catch(e => ({ error: e.message }));
-                    results.push({ name: f, result: pullResult });
-                } catch (e) {
-                    results.push({ name: f, error: e.message });
-                }
+                targetFolders.push({ name: f, path: projectPath });
             }
         }
+
+        // Ejecutar pulls en paralelo con timeout de 20s para no bloquear la conexión HTTP del navegador
+        const pullPromises = targetFolders.map(async ({ name, path: pPath }) => {
+            try {
+                const git = simpleGit({ baseDir: pPath, timeout: { block: 20000 } });
+                const pullResult = await git.pull(['--autostash']).catch(e => ({ error: e.message }));
+                return { name, result: pullResult };
+            } catch (e) {
+                return { name, error: e.message };
+            }
+        });
+
+        const settled = await Promise.allSettled(pullPromises);
+        const results = settled.map(s => s.status === 'fulfilled' ? s.value : { error: s.reason?.message });
+
+        // Actualizar caché de proyectos tras el pull masivo
+        scanProjects(true).catch(() => {});
 
         res.json({ success: true, results });
     } catch (e) {
