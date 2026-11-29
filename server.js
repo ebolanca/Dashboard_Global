@@ -1374,6 +1374,19 @@ app.post('/api/cmd', (req, res) => {
     });
 });
 
+app.get('/api/backup/status', (req, res) => {
+    try {
+        const filePath = IS_MSI ? 'c:/Users/MSI Roberto/Documents/restic_status.json' : '/mnt/d/Backups_Servicios/restic_status.json';
+        if (fs.existsSync(filePath)) {
+            const data = fs.readFileSync(filePath, 'utf8');
+            return res.json(JSON.parse(data));
+        }
+        res.json({ status: 'unknown', disk_used_pct: 0, disk_avail: 'N/A', last_run: 'Nunca' });
+    } catch(e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
 // =========================================================================
 // ENDPOINT: AUTO-RECUPERACIÓN Y SINCRONIZACIÓN DE BROADLINK RM EN HOME ASSISTANT
 // =========================================================================
@@ -1685,6 +1698,7 @@ print("DIFF" if diffs else "OK")
         }, 5 * 60 * 1000);
     }
 });
+
 
 
 
