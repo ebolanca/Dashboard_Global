@@ -580,7 +580,7 @@ async function scanProjects(force = false) {
 
                         const iconsMap = {
                             'Horarios': 'fa-calendar-days',
-                            'GestionRail': 'fa-chart-line',
+                            'GestionRail': 'fa-mug-hot',
                             'Pedidos': 'fa-utensils',
                             'Vacaciones': 'fa-plane',
                             'Viajes': 'fa-earth-americas',
