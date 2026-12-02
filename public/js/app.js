@@ -9,6 +9,7 @@ let logInterval = null;
 
 const iconsMap = {
     'Horarios': 'fa-calendar-days',
+    'GestionRail': 'fa-chart-line',
     'Alquileres': 'fa-house',
     'Pedidos': 'fa-utensils',
     'Vacaciones': 'fa-plane',

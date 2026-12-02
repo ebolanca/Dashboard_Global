@@ -580,6 +580,7 @@ async function scanProjects(force = false) {
 
                         const iconsMap = {
                             'Horarios': 'fa-calendar-days',
+                            'GestionRail': 'fa-chart-line',
                             'Pedidos': 'fa-utensils',
                             'Vacaciones': 'fa-plane',
                             'Viajes': 'fa-earth-americas',
@@ -602,6 +603,7 @@ async function scanProjects(force = false) {
 
                         const urlsMap = {
                             'Horarios': 'https://horarios-rail.web.app',
+                            'GestionRail': 'https://gestion-rail.web.app',
                             'Pedidos': 'https://pedidos-rail-app-2025-87f2c.web.app/',
                             'Vacaciones': 'https://viajes.staygandia.es/',
                             'vacaciones': 'https://viajes.staygandia.es/',
@@ -1052,7 +1054,8 @@ app.post('/api/projects/deploy', async (req, res) => {
         
         const config = {
             'Horarios': { project: 'horarios-rail', site: 'hosting:app' },
-            'Pedidos': { project: 'alquiler-pisos-23550', site: 'hosting:pedidos-rail-app-2025-87f2c' } 
+            'Pedidos': { project: 'alquiler-pisos-23550', site: 'hosting:pedidos-rail-app-2025-87f2c' },
+            'GestionRail': { project: 'gestion-rail', site: 'hosting', buildCmd: 'npm run build' }
         };
 
         const projectConfig = config[folderName];
@@ -1091,6 +1094,10 @@ app.post('/api/projects/deploy', async (req, res) => {
         
         // 2. Desplegar en Firebase (solo si está configurado)
         if (projectConfig) {
+            if (projectConfig.buildCmd) {
+                console.log(`🔨 Compilando ${folderName}: ${projectConfig.buildCmd}`);
+                execSync(projectConfig.buildCmd, execOpts);
+            }
             console.log(`📡 Desplegando en Firebase: ${projectConfig.site}`);
             
             let token = "";
@@ -1101,7 +1108,9 @@ app.post('/api/projects/deploy', async (req, res) => {
                 console.error("Error leyendo token de config.json", e);
             }
 
-            const deployCmd = `npx.cmd -y firebase-tools deploy --only ${projectConfig.site} --project ${projectConfig.project} --token "${token}"`;
+            const npxBin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+            const tokenArg = token ? ` --token "${token}"` : '';
+            const deployCmd = `${npxBin} -y firebase-tools deploy --only ${projectConfig.site} --project ${projectConfig.project}${tokenArg}`;
             execSync(deployCmd, execOpts);
         } else {
             console.log(`ℹ️ Proyecto sin Firebase configurado. Saltando a Git Push.`);
