@@ -670,7 +670,9 @@ async function scanProjects(force = false) {
                             'drop': 'fa-paperclip',
                             'Spam_Cleaner': 'fa-broom',
                             'spam-cleaner': 'fa-broom',
-                            'Mail_Cleaner': 'fa-broom'
+                            'Mail_Cleaner': 'fa-broom',
+                            'Prompt_Architect': 'fa-wand-magic-sparkles',
+                            'prompt-architect': 'fa-wand-magic-sparkles'
                         };
                         
                         const localBase = (port) => `http://${REMOTE_SERVER_IP}:${port}`;
@@ -694,6 +696,8 @@ async function scanProjects(force = false) {
                             'Spam_Cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
                             'spam-cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
                             'Mail_Cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
+                            'Prompt_Architect': localBase(8088),
+                            'prompt-architect': localBase(8088),
                             'Dashboard_Global': `http://${REMOTE_SERVER_IP}:4000`
                         };
 
@@ -724,7 +728,7 @@ async function scanProjects(force = false) {
                     console.error(`Error checking git for ${f}`, e);
                     const localBase = (port) => `http://${REMOTE_SERVER_IP}:${port}`;
                     const displayNameMap = { 'conciertos': 'Conciertos', 'subastas': 'Subastas', 'Spam_Cleaner': 'Spam Cleaner', 'spam-cleaner': 'Spam Cleaner' };
-                    const iconsMap = { 'conciertos': 'fa-guitar', 'Conciertos': 'fa-guitar', 'Musica': 'fa-music', 'Subastas': 'fa-gavel', 'subastas': 'fa-gavel', 'Drop': 'fa-paperclip', 'drop': 'fa-paperclip', 'Domotica': 'fa-house-signal', 'Spam_Cleaner': 'fa-broom', 'spam-cleaner': 'fa-broom' };
+                    const iconsMap = { 'conciertos': 'fa-guitar', 'Conciertos': 'fa-guitar', 'Musica': 'fa-music', 'Subastas': 'fa-gavel', 'subastas': 'fa-gavel', 'Drop': 'fa-paperclip', 'drop': 'fa-paperclip', 'Domotica': 'fa-house-signal', 'Spam_Cleaner': 'fa-broom', 'spam-cleaner': 'fa-broom', 'Prompt_Architect': 'fa-wand-magic-sparkles', 'prompt-architect': 'fa-wand-magic-sparkles' };
                     const urlsMap = { 
                         'conciertos': localBase(8086), 
                         'Conciertos': localBase(8086), 
@@ -736,6 +740,8 @@ async function scanProjects(force = false) {
                         'Spam_Cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
                         'spam-cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
                         'Mail_Cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
+                        'Prompt_Architect': localBase(8088),
+                        'prompt-architect': localBase(8088),
                         'Domotica': `http://${REMOTE_SERVER_IP}:8123`,
                         'domotica': `http://${REMOTE_SERVER_IP}:8123`,
                         'Dashboard_Global': `http://${REMOTE_SERVER_IP}:4000`
