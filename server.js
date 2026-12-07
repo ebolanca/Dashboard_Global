@@ -5,12 +5,44 @@ const simpleGit = require('simple-git');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const { exec, execFile } = require('child_process');
+
+// Cargar variables de entorno desde .env local (ignorado en Git)
+(() => {
+    try {
+        const envPath = path.join(__dirname, '.env');
+        if (fs.existsSync(envPath)) {
+            const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+            for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line || line.startsWith('#')) continue;
+                const eqIdx = line.indexOf('=');
+                if (eqIdx === -1) continue;
+                const key = line.slice(0, eqIdx).trim();
+                let val = line.slice(eqIdx + 1).trim();
+                if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+                    val = val.slice(1, -1);
+                }
+                if (key && process.env[key] === undefined) {
+                    process.env[key] = val;
+                }
+            }
+        }
+    } catch (e) {
+        console.error('[ENV] Error cargando .env:', e.message);
+    }
+})();
 
 const DOCKER_BIN = process.platform === 'win32' ? 'docker.exe' : 'docker';
 
 const app = express();
-app.use(cors());
+const openCors = cors();
+// Restringir CORS en /api/display/mode para evitar llamadas desde webs externas
+app.use((req, res, next) => {
+    if (req.path === '/api/display/mode') return next();
+    return openCors(req, res, next);
+});
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -332,9 +364,51 @@ app.post('/api/maintenance/clean-c', async (req, res) => {
     }
 });
 
-app.post('/api/display/mode', (req, res) => {
-    const mode = req.body.mode || 'internal';
-    const { execFile } = require('child_process');
+const ALLOWED_DISPLAY_MODES = new Set(['internal', 'extend', 'clone', 'external']);
+const ALLOWED_DISPLAY_ORIGINS = new Set([
+    'http://localhost:4000',
+    'http://127.0.0.1:4000',
+    'http://192.168.1.39:8123',
+    'http://100.95.217.45:8123',
+    'https://assistant.staygandia.es'
+]);
+
+function checkDisplayCors(req, res, next) {
+    const origin = req.headers.origin;
+    if (origin) {
+        if (!ALLOWED_DISPLAY_ORIGINS.has(origin)) {
+            return res.status(403).json({ error: 'Origen no permitido' });
+        }
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Api-Key');
+    }
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    return next();
+}
+
+function requireDisplayApiKey(req, res, next) {
+    const expected = process.env.DISPLAY_API_KEY || '';
+    if (!expected) {
+        return res.status(503).json({ error: 'DISPLAY_API_KEY no configurada en el servidor' });
+    }
+    const provided = String(req.headers['x-api-key'] || '');
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return res.status(401).json({ error: 'No autorizado' });
+    }
+    return next();
+}
+
+app.options('/api/display/mode', checkDisplayCors);
+
+app.post('/api/display/mode', checkDisplayCors, requireDisplayApiKey, (req, res) => {
+    const mode = String((req.body && req.body.mode) || '').trim().toLowerCase();
+    if (!ALLOWED_DISPLAY_MODES.has(mode)) {
+        return res.status(400).json({ error: 'Modo de pantalla inválido', allowed: [...ALLOWED_DISPLAY_MODES] });
+    }
     console.log(`[DISPLAY] Switching display mode to /${mode}`);
     execFile('C:\\Windows\\System32\\DisplaySwitch.exe', [`/${mode}`], { windowsHide: true }, (err, stdout, stderr) => {
         if (err) return res.status(500).json({ error: err.message, stderr });

@@ -1,5 +1,5 @@
 # Estado del Proyecto: Dashboard_Global
-> Última actualización: 2026-12-07 20:22 | Versión: v1.6.3 | Rama: main
+> Última actualización: 2026-12-07 21:00 | Versión: v1.6.4 | Rama: main
 
 ## 1. Resumen y Arquitectura (Estable)
 - **Propósito:** Panel web centralizado para monitorizar proyectos, estado de servicios/bots PM2, enlaces rápidos web, sincronización Git masiva y backups entre PC-MSI y servidor OMEN.
@@ -15,7 +15,7 @@
 - 2026-12-02 (`v1.6.1`–`v1.6.2`): Integrado proyecto `GestionRail` con acceso web, despliegue Firebase e icono `fa-mug-hot`.
 
 ## 3. Estado Actual (Prod / Local)
-- **Funcionando:** `v1.6.3` sincronizada en `main...origin/main` y desplegada en PM2 de OMEN (`dashboard-global`). Corregido el bucle de reinicios de Home Assistant cada 5 min en `AutoSync` (`/api/broadlink/sync`): ahora para `homeassistant` antes de escribir en `core.config_entries`, añade cooldown anti-bucle de 30 min y usa el nuevo token HA.
+- **Funcionando:** `v1.6.4` sincronizada en `main...origin/main`, desplegada en PM2 de MSI (`dashboard-msi`) y OMEN (`dashboard-global`). Protegido `POST /api/display/mode` en `server.js` con cabecera `X-Api-Key` (`DISPLAY_API_KEY` en `.env` local ignorado en Git), lista blanca estricta `['internal', 'extend', 'clone', 'external']` y CORS restringido (verificados `401`, `403` y `400`). Clave activa en `/config/secrets.yaml` y `configuration.yaml` de HA en OMEN tras reinicio.
 - **Errores conocidos / Deuda:** Ninguno registrado actualmente.
 
 ## 4. Próximos Pasos (Pendiente)
@@ -23,5 +23,5 @@
 
 ## 5. Última Sesión (Contexto de Reanudación)
 - **Hecho:**
-  - `v1.6.3`: Arreglado bug crítico en `/api/broadlink/sync` de `server.js` (editaba `core.config_entries` con HA corriendo y al reiniciar HA sobrescribía la IP provocando reinicios cada 5 min); actualizado `HA_TOKEN` y añadido cooldown anti-bucle de 30 min. Sincronizado y reiniciado en OMEN.
-- **Punto exacto donde se dejó:** Working tree limpio en `main` (`v1.6.3`) en MSI y OMEN.
+  - `v1.6.4`: Protegido `/api/display/mode` con carga nativa de `.env`, `requireDisplayApiKey` (`timingSafeEqual`), lista blanca de modos y `checkDisplayCors`; sincronizado con `secrets.yaml` de HA (OMEN), subido a `main` y desplegado en MSI y OMEN.
+- **Punto exacto donde se dejó:** Working tree limpio en `main` (`v1.6.4`) en MSI y OMEN.
