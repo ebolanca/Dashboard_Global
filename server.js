@@ -1517,9 +1517,12 @@ function getArpTable() {
     });
 }
 
+let lastHaAutoRestartAt = 0;
+const HA_AUTO_RESTART_COOLDOWN_MS = 30 * 60 * 1000; // Mínimo 30 min entre reinicios automáticos de HA
+
 app.all('/api/broadlink/sync', async (req, res) => {
     try {
-        const HA_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjMWY4MjZlYzQ1ZDU0YzYyOGFmMmEzYjY3MGM2ZjEzYSIsImlhdCI6MTc4NzgzNzUzNCwiZXhwIjoyMTAzMTk3NTM0fQ.ezj0ggwJqpqIOR05MFkMEg9SbjDM4XMcTpmHLDpxLFA';
+        const HA_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiIzZjBhMDFlYmU4MTI0NjBhYWE1MzEwZGYyNDYxMzEyMiIsImlhdCI6MTc5NjY3MDExMSwiZXhwIjoyMTEyMDMwMTExfQ.yBTacjbZjMBzKMLCSdSc-FLLmBeaW0mnlwqa9D0krQQ';
         const HA_URL = `http://${REMOTE_SERVER_IP}:8123`;
 
         const [devices, arpMap] = await Promise.all([
@@ -1534,7 +1537,7 @@ app.all('/api/broadlink/sync', async (req, res) => {
 
         let updatedEntries = [];
         try {
-            const pyScript = `
+            const pyCheckScript = `
 import json
 p = '/config/.storage/core.config_entries'
 with open(p, 'r', encoding='utf-8') as f:
@@ -1542,43 +1545,30 @@ with open(p, 'r', encoding='utf-8') as f:
 
 mac_map = ${JSON.stringify(macMap)}
 arp_map = ${JSON.stringify(arpMap)}
-updated = []
+pending = []
 
 for e in d['data']['entries']:
-    # Sincronizar Broadlink
     if e.get('domain') == 'broadlink' and e.get('data', {}).get('mac'):
         m = e['data']['mac'].lower()
         if m in mac_map and e['data']['host'] != mac_map[m]:
-            old_h = e['data']['host']
-            e['data']['host'] = mac_map[m]
-            updated.append({'id': e['entry_id'], 'title': e['title'], 'old': old_h, 'new': mac_map[m]})
-    # Sincronizar Magic Home (flux_led)
+            pending.append({'id': e['entry_id'], 'title': e['title'], 'old': e['data']['host'], 'new': mac_map[m]})
     elif e.get('domain') == 'flux_led':
         uid = e.get('unique_id', '').lower()
         if uid in arp_map and e.get('data', {}).get('host') != arp_map[uid]:
-            old_h = e['data']['host']
-            e['data']['host'] = arp_map[uid]
-            updated.append({'id': e['entry_id'], 'title': e['title'], 'old': old_h, 'new': arp_map[uid]})
-    # Sincronizar Midea AC
+            pending.append({'id': e['entry_id'], 'title': e['title'], 'old': e['data']['host'], 'new': arp_map[uid]})
     elif e.get('domain') == 'midea_ac_lan':
         raw_mac = e.get('data', {}).get('mac', '').lower()
         m_col = ':'.join([raw_mac[i:i+2] for i in range(0, len(raw_mac), 2)])
         if m_col in arp_map and e.get('data', {}).get('ip_address') != arp_map[m_col]:
-            old_h = e['data']['ip_address']
-            e['data']['ip_address'] = arp_map[m_col]
-            updated.append({'id': e['entry_id'], 'title': e['title'], 'old': old_h, 'new': arp_map[m_col]})
+            pending.append({'id': e['entry_id'], 'title': e['title'], 'old': e['data']['ip_address'], 'new': arp_map[m_col]})
 
-if updated:
-    with open(p, 'w', encoding='utf-8') as f:
-        json.dump(d, f, indent=2, ensure_ascii=False)
-
-print(json.dumps(updated))
+print(json.dumps(pending))
 `;
-            const b64 = Buffer.from(pyScript).toString('base64');
-            const dockerCmd = `docker exec homeassistant python3 -c "import base64; exec(base64.b64decode('${b64}').decode('utf-8'))"`;
+            const b64Check = Buffer.from(pyCheckScript).toString('base64');
+            const checkCmd = `docker exec homeassistant python3 -c "import base64; exec(base64.b64decode('${b64Check}').decode('utf-8'))"`;
 
             const output = await new Promise((resolve, reject) => {
-                exec(dockerCmd, { timeout: 15000 }, (err, stdout, stderr) => {
+                exec(checkCmd, { timeout: 15000 }, (err, stdout) => {
                     if (err) return reject(err);
                     resolve(stdout ? stdout.trim() : '');
                 });
@@ -1587,22 +1577,65 @@ print(json.dumps(updated))
                 updatedEntries = JSON.parse(output);
             }
         } catch (e) {
-            console.error('[DeviceSync] Error actualizando en Docker:', e.message);
+            console.error('[DeviceSync] Error comprobando IPs en Docker:', e.message);
         }
 
-        // Recargar o reiniciar contenedor de HA si hubo cambios de IP
+        // Si hubo cambios de IP, parar HA primero para que no sobrescriba core.config_entries al apagarse,
+        // escribir los cambios sobre el volumen homeassistant-config y arrancar HA de nuevo.
         if (updatedEntries.length > 0) {
-            console.log(`[DeviceSync] Se detectaron ${updatedEntries.length} cambios de IP. Reiniciando contenedor Home Assistant...`);
-            try {
-                await new Promise((resolve) => {
-                    exec('docker restart homeassistant', { timeout: 30000 }, (err) => {
-                        if (err) console.error('[DeviceSync] Error docker restart:', err.message);
-                        resolve();
+            const isAuto = req.query.auto === '1';
+            const nowMs = Date.now();
+            if (isAuto && (nowMs - lastHaAutoRestartAt) < HA_AUTO_RESTART_COOLDOWN_MS) {
+                console.log(`[DeviceSync] Cambios detectados (${JSON.stringify(updatedEntries)}), pero en cooldown anti-bucle (30 min). Omitiendo reinicio.`);
+            } else {
+                console.log(`[DeviceSync] Se detectaron ${updatedEntries.length} cambios de IP: ${JSON.stringify(updatedEntries)}. Parando HA para guardar de forma segura...`);
+                const pyWriteScript = `
+import json
+p = '/config/.storage/core.config_entries'
+with open(p, 'r', encoding='utf-8') as f:
+    d = json.load(f)
+
+mac_map = ${JSON.stringify(macMap)}
+arp_map = ${JSON.stringify(arpMap)}
+changed = False
+
+for e in d['data']['entries']:
+    if e.get('domain') == 'broadlink' and e.get('data', {}).get('mac'):
+        m = e['data']['mac'].lower()
+        if m in mac_map and e['data']['host'] != mac_map[m]:
+            e['data']['host'] = mac_map[m]
+            changed = True
+    elif e.get('domain') == 'flux_led':
+        uid = e.get('unique_id', '').lower()
+        if uid in arp_map and e.get('data', {}).get('host') != arp_map[uid]:
+            e['data']['host'] = arp_map[uid]
+            changed = True
+    elif e.get('domain') == 'midea_ac_lan':
+        raw_mac = e.get('data', {}).get('mac', '').lower()
+        m_col = ':'.join([raw_mac[i:i+2] for i in range(0, len(raw_mac), 2)])
+        if m_col in arp_map and e.get('data', {}).get('ip_address') != arp_map[m_col]:
+            e['data']['ip_address'] = arp_map[m_col]
+            changed = True
+
+if changed:
+    with open(p, 'w', encoding='utf-8') as f:
+        json.dump(d, f, indent=2, ensure_ascii=False)
+print('SAVED' if changed else 'NOOP')
+`;
+                const b64Write = Buffer.from(pyWriteScript).toString('base64');
+                const safeApplyCmd = `docker stop homeassistant && docker run --rm -v homeassistant-config:/config ghcr.io/home-assistant/home-assistant:stable python3 -c "import base64; exec(base64.b64decode('${b64Write}').decode('utf-8'))" ; docker start homeassistant`;
+                try {
+                    lastHaAutoRestartAt = nowMs;
+                    await new Promise((resolve) => {
+                        exec(safeApplyCmd, { timeout: 60000 }, (err, stdout, stderr) => {
+                            if (err) console.error('[DeviceSync] Error aplicando IPs con HA parado:', err.message, stderr);
+                            else console.log('[DeviceSync] IPs guardadas con HA parado y contenedor arrancado:', (stdout || '').trim());
+                            resolve();
+                        });
                     });
-                });
-                console.log('[DeviceSync] Contenedor Home Assistant reiniciado con éxito con las nuevas IPs.');
-            } catch (e) {
-                console.error('[DeviceSync] Fallo al reiniciar HA:', e.message);
+                } catch (e) {
+                    console.error('[DeviceSync] Fallo al actualizar HA:', e.message);
+                }
             }
         } else {
             console.log('[DeviceSync] Las IPs ya estaban sincronizadas. No se requiere reinicio.');
@@ -1711,7 +1744,7 @@ print("DIFF" if diffs else "OK")
                 exec(dockerCmd, { timeout: 10000 }, (err, stdout) => {
                     if (!err && stdout && stdout.trim() === 'DIFF') {
                         console.log('[AutoSync] Cambio de IPs detectado automáticamente. Reparando...');
-                        fetch('http://127.0.0.1:4000/api/broadlink/sync', { method: 'POST' }).catch(() => {});
+                        fetch('http://127.0.0.1:4000/api/broadlink/sync?auto=1', { method: 'POST' }).catch(() => {});
                     }
                 });
             } catch (e) {}
