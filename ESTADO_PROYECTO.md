@@ -2,7 +2,7 @@
 
 ## 1. Identidad y Entorno Exacto
 
-- **Estado:** Activo (`v1.6.7`)
+- **Estado:** Activo (`v1.6.8`)
 - **Última actualización:** 2026-12-11
 - **Propósito:** Panel web centralizado para monitorizar proyectos, estado de procesos PM2, enlaces rápidos del ecosistema, sincronización Git masiva en paralelo, backups y control de pantalla entre PC-MSI y OMEN.
 - **Stack:** Node.js (CommonJS) + Express 5 + `pm2` + `simple-git` + `cors` + `node-notifier` + Frontend estático (`public/`).
@@ -18,11 +18,11 @@
 
 | Ruta | Responsabilidad |
 | :--- | :--- |
-| `server.js` | Servidor Express 5: estado Git/PM2, sync Git en paralelo, backups y `POST /api/display/mode`. |
+| `server.js` | Servidor Express 5: estado Git/PM2, sync Git en paralelo, backups, `POST /api/display/mode` y lanzador aislado `POST /api/musica/launch\|stop`. |
 | `public/index.html` | Estructura HTML del panel global de proyectos y servicios. |
 | `public/js/app.js` | Lógica cliente, tarjetas de proyectos (`Prompter`, `GestionRail`, `Vacaciones`, etc.) y refresco en vivo. |
 | `public/css/style.css` | Estilos visuales y tema del dashboard centralizado. |
-| `scripts/sync_version.js` | Script de incremento y sincronización de versión (`v1.6.7`). |
+| `scripts/sync_version.js` | Script de incremento y sincronización de versión (`v1.6.8`). |
 | `scripts/git_push.js` | Utilidad de automatización Git para subidas del repositorio. |
 | `test_version.js` | Utilidad local de verificación de versión. |
 | `package.json` | Dependencias (`express`, `pm2`, `simple-git`, `cors`, `node-notifier`) y versión activa. |
@@ -35,6 +35,7 @@
 | `GET /api/*` (estado repositorios Git) | `server.js` (`simple-git`) | `public/js/app.js` | Lectura en vivo del estado de repos en `GitHub\` (MSI) y `/mnt/d/03_Trabajo/` (OMEN). |
 | `GET /api/*` (estado procesos PM2) | `server.js` (`pm2`) | `public/js/app.js` | Monitorización de procesos PM2 activos en MSI y OMEN sin reiniciar automáticamente. |
 | `POST /api/display/mode` | `server.js` (display switch MSI) | Clientes autorizados en MSI | Exige cabecera `X-Api-Key` (`DISPLAY_API_KEY`) y modo en `['internal','extend','clone','external']`. |
+| `POST /api/musica/launch`, `POST /api/musica/stop` | `server.js` (lanzador Edge MSI) | `Musica` OMEN / HA | Exige `X-Api-Key` (`DISPLAY_API_KEY`), lista blanca de playlists y perfil aislado `%LOCALAPPDATA%\MusicaMixRemote` sin duplicar ventanas. |
 | Endpoints de sincronización Git masiva | `server.js` (`simple-git`) | `public/js/app.js` | Sincronización en paralelo respetando árboles locales con cambios sin commitear. |
 | Endpoints de backups | `server.js` | `public/js/app.js` | Gestión de respaldos locales entre PC-MSI y OMEN. |
 | Enlace `Prompter` (`http://portatil-omen:8088`) | `server.js`, `public/js/app.js` | Usuario final | Renombrado desde `Prompt_Architect` con icono `fa-wand-magic-sparkles`. |
@@ -78,6 +79,6 @@ ssh omen "pm2 logs dashboard-global --lines 30 --nostream"
 
 ## 6. Estado Actual y Deuda Técnica Abierta
 
-- [x] `v1.6.7` online en PM2 de MSI (`dashboard-msi`) y OMEN (`dashboard-global`), con carga de `.env` desde `/home/roberto/.secrets/dashboard-global.env`, `HA_TOKEN` por variable de entorno y `/api/display/mode` blindado.
+- [x] `v1.6.8` online en PM2 de MSI (`dashboard-msi`) y OMEN (`dashboard-global`): añadidos `POST /api/musica/launch` y `POST /api/musica/stop` con perfil aislado `%LOCALAPPDATA%\MusicaMixRemote`, lista blanca estricta y verificación en vivo desde OMEN.
 - [ ] Valorar integrar en la UI un bloque de actividad reciente leyendo `C:\Users\MSI Roberto\Documents\GitHub\BITACORA_DIARIA.md`.
 - [ ] Verificar alineación de URLs de servicios OMEN tras la migración a Ubuntu Server (p. ej. `conciertos`, `Drop`, `Prompter`).

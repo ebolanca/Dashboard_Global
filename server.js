@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { exec, execFile } = require('child_process');
+const { exec, execFile, spawn } = require('child_process');
 
 // Cargar variables de entorno desde .env local (ignorado en Git)
 (() => {
@@ -38,9 +38,9 @@ const DOCKER_BIN = process.platform === 'win32' ? 'docker.exe' : 'docker';
 
 const app = express();
 const openCors = cors();
-// Restringir CORS en /api/display/mode para evitar llamadas desde webs externas
+// Restringir CORS en endpoints sensibles (/api/display/mode, /api/musica/*) para evitar llamadas desde webs externas
 app.use((req, res, next) => {
-    if (req.path === '/api/display/mode') return next();
+    if (req.path === '/api/display/mode' || req.path.startsWith('/api/musica/')) return next();
     return openCors(req, res, next);
 });
 app.use(express.json());
@@ -414,6 +414,119 @@ app.post('/api/display/mode', checkDisplayCors, requireDisplayApiKey, (req, res)
         if (err) return res.status(500).json({ error: err.message, stderr });
         res.json({ success: true, mode });
     });
+});
+
+// ==========================================================================
+// 🎵 Lanzador aislado de MusicaMix en PC MSI (perfil Edge dedicado)
+// ==========================================================================
+const MUSICA_EDGE_EXE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const MUSICA_PROFILE_DIR = path.join(process.env.LOCALAPPDATA || 'C:\\Users\\MSI Roberto\\AppData\\Local', 'MusicaMixRemote');
+const MUSICA_LAN_URL = (process.env.MUSICA_LAN_URL || 'http://192.168.1.39:8087').replace(/\/+$/, '');
+const ALLOWED_MUSICA_PLAYLISTS = new Map([
+    ['', ''],
+    ['modo fiesta', 'Modo Fiesta'],
+    ['fiesta', 'Modo Fiesta'],
+    ['música viejuna', 'Música viejuna'],
+    ['musica viejuna', 'Música viejuna'],
+    ['viejuna', 'Música viejuna'],
+    ['siglo xxi', 'Siglo XXI'],
+    ['española', 'Española'],
+    ['espanola', 'Española'],
+    ['dance', 'Dance'],
+    ['música latina', 'Música latina'],
+    ['musica latina', 'Música latina'],
+    ['latina', 'Música latina']
+]);
+
+function findMusicaEdgePids() {
+    return new Promise((resolve) => {
+        if (process.platform !== 'win32') return resolve([]);
+        const marker = MUSICA_PROFILE_DIR.replace(/'/g, "''");
+        const ps = `$p = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf('${marker}', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -ExpandProperty ProcessId; if ($p) { $p -join ',' }`;
+        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 6000 }, (err, stdout) => {
+            if (err || !stdout) return resolve([]);
+            const pids = stdout.trim().split(',').map(s => parseInt(s.trim(), 10)).filter(n => Number.isInteger(n) && n > 0);
+            resolve(pids);
+        });
+    });
+}
+
+function killPidsWindows(pids) {
+    return Promise.all(pids.map((pid) => new Promise((resolve) => {
+        execFile('taskkill.exe', ['/PID', String(pid), '/F'], { windowsHide: true, timeout: 5000 }, () => resolve());
+    })));
+}
+
+app.options('/api/musica/launch', checkDisplayCors);
+app.options('/api/musica/stop', checkDisplayCors);
+
+app.post('/api/musica/launch', checkDisplayCors, requireDisplayApiKey, async (req, res) => {
+    if (process.platform !== 'win32') {
+        return res.status(400).json({ ok: false, error: 'Este endpoint solo está soportado en PC MSI (Windows)' });
+    }
+    const rawPlaylist = String((req.body && req.body.playlist) || '').trim();
+    const key = rawPlaylist.toLowerCase();
+    if (!ALLOWED_MUSICA_PLAYLISTS.has(key)) {
+        return res.status(400).json({ ok: false, error: 'Playlist no permitida', allowed: [...new Set(ALLOWED_MUSICA_PLAYLISTS.values())].filter(Boolean) });
+    }
+    const playlist = ALLOWED_MUSICA_PLAYLISTS.get(key);
+    const cine = Boolean(req.body && req.body.cine);
+
+    try {
+        const existingPids = await findMusicaEdgePids();
+        if (existingPids.length > 0) {
+            return res.json({ ok: true, launched: false, alreadyRunning: true, pids: existingPids, playlist, cine });
+        }
+
+        let targetUrl;
+        if (playlist === 'Modo Fiesta') {
+            targetUrl = `${MUSICA_LAN_URL}/?auto=${cine ? 'fiesta-cine' : 'fiesta'}`;
+        } else if (playlist) {
+            targetUrl = `${MUSICA_LAN_URL}/?auto=play&playlist=${encodeURIComponent(playlist)}${cine ? '&cine=1' : ''}`;
+        } else {
+            targetUrl = `${MUSICA_LAN_URL}/?auto=play${cine ? '&cine=1' : ''}`;
+        }
+
+        const edgeArgs = [
+            `--user-data-dir=${MUSICA_PROFILE_DIR}`,
+            '--no-first-run',
+            '--no-default-browser-check',
+            '--autoplay-policy=no-user-gesture-required',
+            `--app=${targetUrl}`
+        ];
+        if (cine) {
+            edgeArgs.push('--window-position=2560,0', '--window-size=1280,720', '--start-fullscreen');
+        } else {
+            edgeArgs.push('--window-size=480,320', '--window-position=40,40');
+        }
+
+        console.log(`[MUSICA] Launching isolated Edge profile (playlist="${playlist || 'default'}", cine=${cine})`);
+        const child = spawn(MUSICA_EDGE_EXE, edgeArgs, { detached: true, stdio: 'ignore' });
+        child.unref();
+
+        return res.json({ ok: true, launched: true, alreadyRunning: false, pid: child.pid, playlist, cine });
+    } catch (err) {
+        console.error('[MUSICA] Error lanzando Edge aislado:', err.message);
+        return res.status(500).json({ ok: false, error: err.message });
+    }
+});
+
+app.post('/api/musica/stop', checkDisplayCors, requireDisplayApiKey, async (req, res) => {
+    if (process.platform !== 'win32') {
+        return res.status(400).json({ ok: false, error: 'Este endpoint solo está soportado en PC MSI (Windows)' });
+    }
+    try {
+        const pids = await findMusicaEdgePids();
+        if (pids.length === 0) {
+            return res.json({ ok: true, stopped: 0, alreadyStopped: true });
+        }
+        await killPidsWindows(pids);
+        console.log(`[MUSICA] Stopped isolated Edge profile (PIDs: ${pids.join(', ')})`);
+        return res.json({ ok: true, stopped: pids.length, pids });
+    } catch (err) {
+        console.error('[MUSICA] Error deteniendo Edge aislado:', err.message);
+        return res.status(500).json({ ok: false, error: err.message });
+    }
 });
 
 app.post('/api/notify', (req, res) => {
