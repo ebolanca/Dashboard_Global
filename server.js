@@ -11,7 +11,7 @@ const { exec, execFile } = require('child_process');
 // Cargar variables de entorno desde .env local (ignorado en Git)
 (() => {
     try {
-        const envPath = path.join(__dirname, '.env');
+        const envPath = ['/home/roberto/.secrets/dashboard-global.env', path.join(__dirname, '.env')].find(p => fs.existsSync(p)) || path.join(__dirname, '.env');
         if (fs.existsSync(envPath)) {
             const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
             for (const rawLine of lines) {
@@ -1602,7 +1602,7 @@ const HA_AUTO_RESTART_COOLDOWN_MS = 30 * 60 * 1000; // Mínimo 30 min entre rein
 
 app.all('/api/broadlink/sync', async (req, res) => {
     try {
-        const HA_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiIzZjBhMDFlYmU4MTI0NjBhYWE1MzEwZGYyNDYxMzEyMiIsImlhdCI6MTc5NjY3MDExMSwiZXhwIjoyMTEyMDMwMTExfQ.yBTacjbZjMBzKMLCSdSc-FLLmBeaW0mnlwqa9D0krQQ';
+        const HA_TOKEN = process.env.HA_TOKEN || '';
         const HA_URL = `http://${REMOTE_SERVER_IP}:8123`;
 
         const [devices, arpMap] = await Promise.all([
