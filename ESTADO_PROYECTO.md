@@ -2,8 +2,8 @@
 
 ## 1. Identidad y Entorno Exacto
 
-- **Estado:** Activo (`v1.6.8`)
-- **Última actualización:** 2026-12-11
+- **Estado:** Activo (`v1.6.9`)
+- **Última actualización:** 2026-12-14
 - **Propósito:** Panel web centralizado para monitorizar proyectos, estado de procesos PM2, enlaces rápidos del ecosistema, sincronización Git masiva en paralelo, backups y control de pantalla entre PC-MSI y OMEN.
 - **Stack:** Node.js (CommonJS) + Express 5 + `pm2` + `simple-git` + `cors` + `node-notifier` + Frontend estático (`public/`).
 - **Remoto GitHub:** `https://github.com/ebolanca/Dashboard_Global.git` (rama `main`)
@@ -79,6 +79,7 @@ ssh omen "pm2 logs dashboard-global --lines 30 --nostream"
 
 ## 6. Estado Actual y Deuda Técnica Abierta
 
+- [x] **AutoSync HA (OMEN `server.js`, 2026-12-14):** Desactivado el `setInterval` automático cada 5 min (`DHCP único desde 2026-12-12`, backup `0600` `/home/roberto/ha_backups/dashboard_global_server.js.bak.20261214_194510`, SHA-256 `5640b7bf...`); el endpoint manual `/api/broadlink/sync` y la lógica de sincronización permanecen intactos.
 - [x] `v1.6.8` online en PM2 de MSI (`dashboard-msi`) y OMEN (`dashboard-global`): añadidos `POST /api/musica/launch` y `POST /api/musica/stop` con perfil aislado `%LOCALAPPDATA%\MusicaMixRemote`, lista blanca estricta y verificación en vivo desde OMEN.
 - [ ] Valorar integrar en la UI un bloque de actividad reciente leyendo `C:\Users\MSI Roberto\Documents\GitHub\BITACORA_DIARIA.md`.
 - [ ] Verificar alineación de URLs de servicios OMEN tras la migración a Ubuntu Server (p. ej. `conciertos`, `Drop`, `Prompter`).
