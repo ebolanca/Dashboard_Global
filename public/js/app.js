@@ -22,9 +22,7 @@ const iconsMap = {
     'Subastas': 'fa-gavel',
     'subastas': 'fa-gavel',
     'Drop': 'fa-paperclip',
-    'drop': 'fa-paperclip',
-    'Prompter': 'fa-wand-magic-sparkles',
-    'prompter': 'fa-wand-magic-sparkles'
+    'drop': 'fa-paperclip'
 };
 
 function formatUptime(uptime) {
