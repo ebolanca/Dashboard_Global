@@ -44,7 +44,14 @@ app.use((req, res, next) => {
         req.path === '/api/display/mode' ||
         req.path.startsWith('/api/musica/') ||
         req.path === '/api/docker/restart' ||
-        req.path === '/api/docker/logs'
+        req.path === '/api/docker/logs' ||
+        req.path === '/api/paperless/restart' ||
+        req.path === '/api/maintenance/clean-c' ||
+        req.path === '/api/pm2/recreate' ||
+        req.path === '/api/pm2/restart' ||
+        req.path === '/api/projects/deploy' ||
+        req.path === '/api/docker/toggle' ||
+        req.path === '/api/cmd'
     ) return next();
     return openCors(req, res, next);
 });
@@ -151,7 +158,7 @@ app.get('/api/paperless/stats', (req, res) => {
     res.json(paperlessCache);
 });
 
-app.post('/api/paperless/restart', (req, res) => {
+app.post('/api/paperless/restart', requireAdminApiKey, (req, res) => {
     console.log('🔄 Reiniciando contenedor paperless-ai a petición de la UI...');
     paperlessCache = null; // Limpiar caché
     execFile(DOCKER_BIN, ['restart', 'paperless-ai'], { timeout: 30000, windowsHide: true }, (err) => {
@@ -169,6 +176,20 @@ function requireDockerApiKey(req, res, next) {
     const expected = process.env.DOCKER_API_KEY || '';
     if (!expected) {
         return res.status(503).json({ error: 'DOCKER_API_KEY no configurada en el servidor' });
+    }
+    const provided = String(req.headers['x-api-key'] || '');
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return res.status(401).json({ error: 'No autorizado' });
+    }
+    return next();
+}
+
+function requireAdminApiKey(req, res, next) {
+    const expected = process.env.ADMIN_API_KEY || '';
+    if (!expected) {
+        return res.status(503).json({ error: 'ADMIN_API_KEY no configurada en el servidor' });
     }
     const provided = String(req.headers['x-api-key'] || '');
     const a = Buffer.from(provided, 'utf8');
@@ -355,7 +376,7 @@ app.get('/api/diag/docker-space', (req, res) => {
     });
 });
 
-app.post('/api/maintenance/clean-c', async (req, res) => {
+app.post('/api/maintenance/clean-c', requireAdminApiKey, async (req, res) => {
     const { exec } = require('child_process');
     const logs = [];
 
@@ -592,7 +613,7 @@ app.get('/api/pm2/log-tail', (req, res) => {
     res.json({ errLog, outLog });
 });
 
-app.post('/api/pm2/recreate', (req, res) => {
+app.post('/api/pm2/recreate', requireAdminApiKey, (req, res) => {
     const { exec } = require('child_process');
     const targetCwd = path.join(WORKSPACE_DIR, 'Musica');
     exec('pm2 delete musica', () => {
@@ -603,7 +624,7 @@ app.post('/api/pm2/recreate', (req, res) => {
     });
 });
 
-app.post('/api/pm2/restart', (req, res) => {
+app.post('/api/pm2/restart', requireAdminApiKey, (req, res) => {
     const processName = req.body.name || 'musica';
     console.log(`🔄 Reiniciando/iniciando proceso PM2 '${processName}'...`);
     const { exec } = require('child_process');
@@ -1256,7 +1277,7 @@ app.get('/api/projects/changes-summary', async (req, res) => {
     }
 });
 
-app.post('/api/projects/deploy', async (req, res) => {
+app.post('/api/projects/deploy', requireAdminApiKey, async (req, res) => {
     try {
         const { name, version, summary } = req.body;
         if (!name || !version || !summary) {
@@ -1510,7 +1531,7 @@ app.get('/api/docker/status', (req, res) => {
     });
 });
 
-app.post('/api/docker/toggle', (req, res) => {
+app.post('/api/docker/toggle', requireAdminApiKey, (req, res) => {
     const { container } = req.body;
     if (!container) return res.status(400).json({ error: 'Missing container parameter' });
     
@@ -1600,7 +1621,7 @@ setInterval(fetchAllGitRepositories, 60000);
 
 
 // ENDPOINT TEMPORAL: ejecutar comandos shell para diagnóstico
-app.post('/api/cmd', (req, res) => {
+app.post('/api/cmd', requireAdminApiKey, (req, res) => {
     const { cmd } = req.body;
     if (!cmd) return res.status(400).json({ error: 'No cmd provided' });
     exec(cmd, { timeout: 60000 }, (err, stdout, stderr) => {
