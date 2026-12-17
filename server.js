@@ -38,9 +38,14 @@ const DOCKER_BIN = process.platform === 'win32' ? 'docker.exe' : 'docker';
 
 const app = express();
 const openCors = cors();
-// Restringir CORS en endpoints sensibles (/api/display/mode, /api/musica/*) para evitar llamadas desde webs externas
+// Restringir CORS en endpoints sensibles (/api/display/mode, /api/musica/*, /api/docker/restart, /api/docker/logs) para evitar llamadas desde webs externas
 app.use((req, res, next) => {
-    if (req.path === '/api/display/mode' || req.path.startsWith('/api/musica/')) return next();
+    if (
+        req.path === '/api/display/mode' ||
+        req.path.startsWith('/api/musica/') ||
+        req.path === '/api/docker/restart' ||
+        req.path === '/api/docker/logs'
+    ) return next();
     return openCors(req, res, next);
 });
 app.use(express.json());
@@ -158,19 +163,41 @@ app.post('/api/paperless/restart', (req, res) => {
     });
 });
 
-app.get('/api/docker/logs', (req, res) => {
-    const container = req.query.name || 'spotdl-sync';
-    const lines = req.query.lines || 30;
-    const { exec } = require('child_process');
-    exec('docker logs --tail ' + lines + ' ' + container, (err, stdout, stderr) => {
+const ALLOWED_DOCKER_CONTAINERS = new Set(['spotdl-sync']);
+
+function requireDockerApiKey(req, res, next) {
+    const expected = process.env.DOCKER_API_KEY || '';
+    if (!expected) {
+        return res.status(503).json({ error: 'DOCKER_API_KEY no configurada en el servidor' });
+    }
+    const provided = String(req.headers['x-api-key'] || '');
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return res.status(401).json({ error: 'No autorizado' });
+    }
+    return next();
+}
+
+app.get('/api/docker/logs', requireDockerApiKey, (req, res) => {
+    const container = String(req.query.name || 'spotdl-sync').trim();
+    if (!ALLOWED_DOCKER_CONTAINERS.has(container)) {
+        return res.status(400).json({ error: 'Contenedor no permitido', allowed: [...ALLOWED_DOCKER_CONTAINERS] });
+    }
+    const rawLines = Number.parseInt(String(req.query.lines || '30'), 10);
+    const lines = Number.isFinite(rawLines) ? Math.min(Math.max(rawLines, 1), 200) : 30;
+    execFile(DOCKER_BIN, ['logs', '--tail', String(lines), container], { timeout: 15000, windowsHide: true }, (err, stdout, stderr) => {
+        if (err) return res.status(500).json({ error: err.message });
         res.json({ output: stdout || stderr || '' });
     });
 });
 
-app.post('/api/docker/restart', (req, res) => {
-    const container = req.query.name || (req.body && req.body.name) || 'spotdl-sync';
-    const { exec } = require('child_process');
-    exec('docker restart ' + container, (err, stdout, stderr) => {
+app.post('/api/docker/restart', requireDockerApiKey, (req, res) => {
+    const container = String(req.query.name || (req.body && req.body.name) || 'spotdl-sync').trim();
+    if (!ALLOWED_DOCKER_CONTAINERS.has(container)) {
+        return res.status(400).json({ error: 'Contenedor no permitido', allowed: [...ALLOWED_DOCKER_CONTAINERS] });
+    }
+    execFile(DOCKER_BIN, ['restart', container], { timeout: 30000, windowsHide: true }, (err, stdout, stderr) => {
         if (err) return res.status(500).json({ error: err.message });
         res.json({ success: true, stdout });
     });
