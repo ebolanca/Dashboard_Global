@@ -369,7 +369,7 @@ const ALLOWED_DISPLAY_ORIGINS = new Set([
     'http://localhost:4000',
     'http://127.0.0.1:4000',
     'http://192.168.1.39:8123',
-    'http://100.95.217.45:8123',
+    'http://100.95.0.24:8123',
     'https://assistant.staygandia.es'
 ]);
 
