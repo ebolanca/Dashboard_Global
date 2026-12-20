@@ -911,6 +911,8 @@ async function scanProjects(force = false) {
                 }
             }
 
+            results.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
+
             cachedProjects = results;
             lastProjectsScanTime = Date.now();
             return cachedProjects;

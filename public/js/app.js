@@ -583,6 +583,7 @@ async function fetchData() {
         const projectsRes = await fetch('/api/projects');
         allProjects = await projectsRes.json();
         if (!Array.isArray(allProjects)) allProjects = [];
+        allProjects.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
 
         // Cargar bots
         let localBots = [];
@@ -614,7 +615,9 @@ async function fetchData() {
                 uniqueBots.push(b);
             }
         }
-        allBots = uniqueBots.filter(b => b.name !== 'paperless-ai-watcher');
+        allBots = uniqueBots
+            .filter(b => b.name !== 'paperless-ai-watcher')
+            .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
 
         isInitialLoading = false;
         applyFiltersAndRender();
