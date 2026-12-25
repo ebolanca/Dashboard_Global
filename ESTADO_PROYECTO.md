@@ -1,7 +1,7 @@
 # Estado del Proyecto: Dashboard_Global
 
 ## 1. Identidad y Entorno Exacto
-- **Estado:** Activo (`v1.7.5`)
+- **Estado:** Activo (`v1.7.6`)
 - **Última actualización:** 2026-12-25
 - **Propósito:** Panel web centralizado para monitorizar proyectos, estado de procesos PM2, enlaces rápidos del ecosistema, sincronización Git masiva en paralelo, backups y control de pantalla entre PC-MSI y OMEN.
 - **Stack:** Node.js (CommonJS) + Express 5 + `pm2` + `simple-git` + `cors` + `node-notifier` + Frontend estático (`public/`).
@@ -23,7 +23,7 @@
 | `scripts/sync_version.js` | Script de incremento y sincronización de versión (`package.json`). |
 | `scripts/git_push.js` | Utilidad de automatización Git para subidas del repositorio. |
 | `test_version.js` | Utilidad local de verificación de versión. |
-| `package.json` | Dependencias (`express`, `pm2`, `simple-git`, `cors`, `node-notifier`) y versión activa (`1.7.5`). |
+| `package.json` | Dependencias (`express`, `pm2`, `simple-git`, `cors`, `node-notifier`) y versión activa (`1.7.6`). |
 | `.gitignore` | Excluye `.env`, `node_modules/` y ficheros temporales locales. |
 
 ## 3. Contratos de Datos y Dependencias Cruzadas
@@ -67,6 +67,7 @@ ssh omen "pm2 logs dashboard-global --lines 30 --nostream"
 - **Sin reinicios no solicitados:** No reiniciar `dashboard-global` (OMEN) ni `dashboard-msi` (MSI) salvo cambio de código aprobado.
 
 ## 6. Estado Actual y Deuda Técnica Abierta
+- [x] **URL Tailscale Serve de `Spam_Cleaner` (`v1.7.6`, 2026-12-25):** Actualizada `spamCleanerLocalUrl` en `server.js` a `https://portatil-omen.taila21332.ts.net:4007` tras publicar `:4007` vía `tailscale serve`.
 - [x] **Helper `getRemoteBaseUrl()` (`v1.7.5`, 2026-12-25):** Centralizadas las 9 llamadas directas a `http://${config.remoteServerIp}:4000` en `public/js/app.js` reutilizando `window.location.origin` en el mismo host y manteniendo compatibilidad MSI → OMEN.
 - [x] **`TAILSCALE_HOST` y URL loopback de `Spam_Cleaner` (`v1.7.4`, 2026-12-25):** Unificado `TAILSCALE_HOST` (`process.env.TAILSCALE_HOST || process.env.REMOTE_SERVER_IP || 'portatil-omen'`) con `REMOTE_SERVER_IP` y extraído `buildProjectUrlsMap(localBase)` en `server.js` fijando `Spam_Cleaner` a `http://127.0.0.1:4007`.
 - [x] **Orden alfabético proyectos/bots (`v1.7.3`, 2026-12-20):** Ordenación `localeCompare('es', { sensitivity: 'base' })` en `scanProjects` (`server.js`) y `fetchData` (`public/js/app.js`) para alinear OMEN (Linux) y MSI.

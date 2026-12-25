@@ -67,8 +67,8 @@ const TAILSCALE_HOST = (process.env.TAILSCALE_HOST || process.env.REMOTE_SERVER_
 const REMOTE_SERVER_IP = TAILSCALE_HOST;
 
 function buildProjectUrlsMap(localBase) {
-    // Spam_Cleaner escucha solo en loopback (127.0.0.1:4007); no expuesto por tailnet/LAN
-    const spamCleanerLocalUrl = 'http://127.0.0.1:4007';
+    // Spam_Cleaner escucha en loopback (127.0.0.1:4007) y se publica por tailscale serve HTTPS (:4007)
+    const spamCleanerLocalUrl = 'https://portatil-omen.taila21332.ts.net:4007';
     return {
         'Horarios': 'https://horarios-rail.web.app',
         'GestionRail': 'https://gestion-rail.web.app',
