@@ -7,6 +7,14 @@ let currentView = localStorage.getItem('dashboard_view') || 'list';
 let searchQuery = '';
 let logInterval = null;
 
+function getRemoteBaseUrl() {
+    const host = (config && config.remoteServerIp ? config.remoteServerIp : 'portatil-omen').trim();
+    if (window.location.hostname === host) {
+        return window.location.origin;
+    }
+    return `http://${host}:4000`;
+}
+
 const iconsMap = {
     'Horarios': 'fa-calendar-days',
     'GestionRail': 'fa-mug-hot',
@@ -99,7 +107,7 @@ window.restartBot = async function(event, botName) {
     try {
         const isWhatsApp = botName.includes('whatsapp');
         const targetUrl = (config.pcName === 'MSI' && isWhatsApp)
-            ? `http://${config.remoteServerIp}:4000/api/pm2/restart`
+            ? `${getRemoteBaseUrl()}/api/pm2/restart`
             : '/api/pm2/restart';
 
         const res = await fetch(targetUrl, {
@@ -507,7 +515,7 @@ async function init() {
         if (tabEl) tabEl.classList.add('active');
         const tabOmen = document.getElementById('tab-omen');
         if (tabOmen && config.remoteServerIp) {
-            tabOmen.href = `http://${config.remoteServerIp}:4000`;
+            tabOmen.href = getRemoteBaseUrl();
         }
 
         // Configurar listeners de la barra de control
@@ -597,7 +605,7 @@ async function fetchData() {
         // Si estamos en el MSI, traemos también los bots de WhatsApp del OMEN
         if (config.pcName === 'MSI') {
             try {
-                const remoteRes = await fetch(`http://${config.remoteServerIp}:4000/api/bots`);
+                const remoteRes = await fetch(`${getRemoteBaseUrl()}/api/bots`);
                 const remoteBots = await remoteRes.json();
                 const extraBots = remoteBots.filter(b => b.name.includes('whatsapp') || b.name.includes('spam') || b.name.includes('cleaner'));
                 finalBots = [...finalBots, ...extraBots];
@@ -1177,7 +1185,7 @@ window.flushBotLogs = async function(name) {
     try {
         const isWhatsApp = name.includes('whatsapp');
         const targetUrl = (config.pcName === 'MSI' && isWhatsApp)
-            ? `http://${config.remoteServerIp}:4000/api/bots/logs/flush`
+            ? `${getRemoteBaseUrl()}/api/bots/logs/flush`
             : '/api/bots/logs/flush';
 
         const res = await fetch(targetUrl, {
@@ -1268,7 +1276,7 @@ window.showBotLogs = async (name) => {
         try {
             const isWhatsApp = name.includes('whatsapp');
             const url = (config.pcName === 'MSI' && isWhatsApp)
-                ? `http://${config.remoteServerIp}:4000/api/bots/logs/${name}` 
+                ? `${getRemoteBaseUrl()}/api/bots/logs/${name}` 
                 : `/api/bots/logs/${name}`;
                 
             const res = await fetch(url);
@@ -1455,7 +1463,7 @@ window.fetchWhatsAppInbox = async function(showSpinner = false) {
 
     try {
         const url = (config && config.pcName === 'MSI')
-            ? `http://${config.remoteServerIp}:4000/api/whatsapp/inbox`
+            ? `${getRemoteBaseUrl()}/api/whatsapp/inbox`
             : '/api/whatsapp/inbox';
 
         const res = await fetch(url);
@@ -1650,7 +1658,7 @@ window.renderWhatsAppInbox = function() {
         let mediaHtml = '';
         if (m.mediaUrl) {
             const mediaFullUrl = (config && config.pcName === 'MSI') 
-                ? `http://${config.remoteServerIp}:4000${m.mediaUrl}` 
+                ? `${getRemoteBaseUrl()}${m.mediaUrl}` 
                 : m.mediaUrl;
             mediaHtml = `
                 <div class="inbox-image-wrapper">
@@ -1799,7 +1807,7 @@ window.clearWhatsAppInbox = async function() {
     if (!confirm('¿Estás seguro de que deseas vaciar todos los mensajes de esta bandeja?')) return;
     try {
         const url = (config && config.pcName === 'MSI')
-            ? `http://${config.remoteServerIp}:4000/api/whatsapp/inbox`
+            ? `${getRemoteBaseUrl()}/api/whatsapp/inbox`
             : '/api/whatsapp/inbox';
 
         const res = await fetch(url, { method: 'DELETE' });
@@ -1818,7 +1826,7 @@ window.clearWhatsAppInbox = async function() {
 setInterval(() => {
     if (!document.getElementById('whatsapp-inbox-modal') || document.getElementById('whatsapp-inbox-modal').style.display !== 'flex') {
         const url = (config && config.pcName === 'MSI')
-            ? `http://${config.remoteServerIp}:4000/api/whatsapp/inbox`
+            ? `${getRemoteBaseUrl()}/api/whatsapp/inbox`
             : '/api/whatsapp/inbox';
 
         fetch(url).then(r => r.json()).then(list => {
