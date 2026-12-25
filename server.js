@@ -63,7 +63,34 @@ const HOSTNAME = os.hostname();
 const IS_MSI = HOSTNAME === 'PC-MSI';
 const PC_NAME = IS_MSI ? 'MSI' : 'OMEN';
 const WORKSPACE_DIR = IS_MSI ? 'c:/Users/MSI Roberto/Documents/GitHub' : (process.platform === 'win32' ? 'd:/03_Trabajo' : '/mnt/d/03_Trabajo');
-const REMOTE_SERVER_IP = 'portatil-omen';
+const TAILSCALE_HOST = (process.env.TAILSCALE_HOST || process.env.REMOTE_SERVER_IP || 'portatil-omen').trim();
+const REMOTE_SERVER_IP = TAILSCALE_HOST;
+
+function buildProjectUrlsMap(localBase) {
+    // Spam_Cleaner escucha solo en loopback (127.0.0.1:4007); no expuesto por tailnet/LAN
+    const spamCleanerLocalUrl = 'http://127.0.0.1:4007';
+    return {
+        'Horarios': 'https://horarios-rail.web.app',
+        'GestionRail': 'https://gestion-rail.web.app',
+        'Pedidos': 'https://pedidos-rail-app-2025-87f2c.web.app/',
+        'Vacaciones': 'https://viajes.staygandia.es/',
+        'vacaciones': 'https://viajes.staygandia.es/',
+        'Domotica': localBase(8123),
+        'domotica': localBase(8123),
+        'conciertos': localBase(8086),
+        'Conciertos': localBase(8086),
+        'Musica': localBase(8087),
+        'musica': localBase(8087),
+        'Subastas': localBase(4005) + '/',
+        'subastas': localBase(4005) + '/',
+        'Drop': localBase(5050),
+        'drop': localBase(5050),
+        'Spam_Cleaner': spamCleanerLocalUrl,
+        'spam-cleaner': spamCleanerLocalUrl,
+        'Mail_Cleaner': spamCleanerLocalUrl,
+        'Dashboard_Global': localBase(4000)
+    };
+}
 
 app.get('/api/config', (req, res) => {
     res.json({ 
@@ -834,29 +861,8 @@ async function scanProjects(force = false) {
                             'Mail_Cleaner': 'fa-broom'
                         };
                         
-                        const localBase = (port) => `http://${REMOTE_SERVER_IP}:${port}`;
-
-                        const urlsMap = {
-                            'Horarios': 'https://horarios-rail.web.app',
-                            'GestionRail': 'https://gestion-rail.web.app',
-                            'Pedidos': 'https://pedidos-rail-app-2025-87f2c.web.app/',
-                            'Vacaciones': 'https://viajes.staygandia.es/',
-                            'vacaciones': 'https://viajes.staygandia.es/',
-                            'Domotica': `http://${REMOTE_SERVER_IP}:8123`,
-                            'domotica': `http://${REMOTE_SERVER_IP}:8123`,
-                            'conciertos': localBase(8086),
-                            'Conciertos': localBase(8086),
-                            'Musica': localBase(8087),
-                            'musica': localBase(8087),
-                            'Subastas': localBase(4005) + '/',
-                            'subastas': localBase(4005) + '/',
-                            'Drop': localBase(5050),
-                            'drop': localBase(5050),
-                            'Spam_Cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
-                            'spam-cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
-                            'Mail_Cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
-                            'Dashboard_Global': `http://${REMOTE_SERVER_IP}:4000`
-                        };
+                        const localBase = (port) => `http://${TAILSCALE_HOST}:${port}`;
+                        const urlsMap = buildProjectUrlsMap(localBase);
 
                         let firebaseProjectId = f.toLowerCase();
                         const rcPath = path.join(projectPath, '.firebaserc');
@@ -883,24 +889,10 @@ async function scanProjects(force = false) {
                     }
                 } catch (e) {
                     console.error(`Error checking git for ${f}`, e);
-                    const localBase = (port) => `http://${REMOTE_SERVER_IP}:${port}`;
+                    const localBase = (port) => `http://${TAILSCALE_HOST}:${port}`;
                     const displayNameMap = { 'conciertos': 'Conciertos', 'subastas': 'Subastas', 'Spam_Cleaner': 'Spam Cleaner', 'spam-cleaner': 'Spam Cleaner' };
                     const iconsMap = { 'conciertos': 'fa-guitar', 'Conciertos': 'fa-guitar', 'Musica': 'fa-music', 'Subastas': 'fa-gavel', 'subastas': 'fa-gavel', 'Drop': 'fa-paperclip', 'drop': 'fa-paperclip', 'Domotica': 'fa-house-signal', 'Spam_Cleaner': 'fa-broom', 'spam-cleaner': 'fa-broom' };
-                    const urlsMap = { 
-                        'conciertos': localBase(8086), 
-                        'Conciertos': localBase(8086), 
-                        'Musica': localBase(8087), 
-                        'Subastas': localBase(4005) + '/', 
-                        'subastas': localBase(4005) + '/',
-                        'Drop': localBase(5050),
-                        'drop': localBase(5050),
-                        'Spam_Cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
-                        'spam-cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
-                        'Mail_Cleaner': IS_MSI ? 'http://localhost:4007' : localBase(4007),
-                        'Domotica': `http://${REMOTE_SERVER_IP}:8123`,
-                        'domotica': `http://${REMOTE_SERVER_IP}:8123`,
-                        'Dashboard_Global': `http://${REMOTE_SERVER_IP}:4000`
-                    };
+                    const urlsMap = buildProjectUrlsMap(localBase);
                     results.push({ 
                         name: displayNameMap[f] || f, 
                         url: urlsMap[f] || '#',

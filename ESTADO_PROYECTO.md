@@ -1,8 +1,8 @@
 # Estado del Proyecto: Dashboard_Global
 
 ## 1. Identidad y Entorno Exacto
-- **Estado:** Activo (`v1.7.3`)
-- **Última actualización:** 2026-12-20
+- **Estado:** Activo (`v1.7.4`)
+- **Última actualización:** 2026-12-25
 - **Propósito:** Panel web centralizado para monitorizar proyectos, estado de procesos PM2, enlaces rápidos del ecosistema, sincronización Git masiva en paralelo, backups y control de pantalla entre PC-MSI y OMEN.
 - **Stack:** Node.js (CommonJS) + Express 5 + `pm2` + `simple-git` + `cors` + `node-notifier` + Frontend estático (`public/`).
 - **Remoto GitHub:** `https://github.com/ebolanca/Dashboard_Global.git` (rama `main`)
@@ -23,7 +23,7 @@
 | `scripts/sync_version.js` | Script de incremento y sincronización de versión (`package.json`). |
 | `scripts/git_push.js` | Utilidad de automatización Git para subidas del repositorio. |
 | `test_version.js` | Utilidad local de verificación de versión. |
-| `package.json` | Dependencias (`express`, `pm2`, `simple-git`, `cors`, `node-notifier`) y versión activa (`1.7.3`). |
+| `package.json` | Dependencias (`express`, `pm2`, `simple-git`, `cors`, `node-notifier`) y versión activa (`1.7.4`). |
 | `.gitignore` | Excluye `.env`, `node_modules/` y ficheros temporales locales. |
 
 ## 3. Contratos de Datos y Dependencias Cruzadas
@@ -67,10 +67,9 @@ ssh omen "pm2 logs dashboard-global --lines 30 --nostream"
 - **Sin reinicios no solicitados:** No reiniciar `dashboard-global` (OMEN) ni `dashboard-msi` (MSI) salvo cambio de código aprobado.
 
 ## 6. Estado Actual y Deuda Técnica Abierta
+- [x] **`TAILSCALE_HOST` y URL loopback de `Spam_Cleaner` (`v1.7.4`, 2026-12-25):** Unificado `TAILSCALE_HOST` (`process.env.TAILSCALE_HOST || process.env.REMOTE_SERVER_IP || 'portatil-omen'`) con `REMOTE_SERVER_IP` y extraído `buildProjectUrlsMap(localBase)` en `server.js` fijando `Spam_Cleaner` a `http://127.0.0.1:4007`.
 - [x] **Orden alfabético proyectos/bots (`v1.7.3`, 2026-12-20):** Ordenación `localeCompare('es', { sensitivity: 'base' })` en `scanProjects` (`server.js`) y `fetchData` (`public/js/app.js`) para alinear OMEN (Linux) y MSI.
-- [x] **Blindaje rutas admin (`v1.7.2`, 2026-12-17):** Añadido `requireAdminApiKey` (`ADMIN_API_KEY` con `timingSafeEqual`, `503` si falta) y exclusión de `openCors` en 7 rutas privilegiadas de `server.js`; eliminado residual `~/.secrets/domotica.env.save` en OMEN.
-- [x] **Blindaje `/api/docker/logs|restart` (`v1.7.1`, 2026-12-17):** Excluidos de `openCors`, añadidos `requireDockerApiKey` (`DOCKER_API_KEY` con `timingSafeEqual`, `503` si falta), lista blanca `spotdl-sync`, `lines` acotado `[1, 200]` y `execFile` en `server.js`.
-- [x] **IP Tailscale OMEN (`v1.7.0`, 2026-12-17):** Actualizada `100.95.217.45` → `100.95.0.24` en `ALLOWED_DISPLAY_ORIGINS` (`server.js`) y documentación; `package.json` sincronizado a `1.7.0`.
-- [x] **Retirada `Prompter` (2026-12-15):** Retiradas referencias del catálogo (`2b1f3da`).
+- [x] **Blindaje rutas admin y Docker (`v1.7.1–v1.7.2`, 2026-12-17):** `requireAdminApiKey` y `requireDockerApiKey` (`timingSafeEqual`, `503` si falta), exclusión de `openCors`, lista blanca `spotdl-sync` y `execFile` en `server.js`.
+- [x] **IP Tailscale OMEN (`v1.7.0`, 2026-12-17):** Actualizada `100.95.217.45` → `100.95.0.24` en `ALLOWED_DISPLAY_ORIGINS` (`server.js`).
 - [ ] Valorar integrar en la UI un bloque de actividad reciente leyendo `C:\Users\MSI Roberto\Documents\GitHub\BITACORA_DIARIA.md`.
 - [ ] Verificar alineación de URLs de servicios OMEN tras la migración a Ubuntu Server (p. ej. `conciertos`, `Drop`).
